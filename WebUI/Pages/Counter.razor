@@ -1,0 +1,175 @@
+﻿@page "/login"
+@layout WebUI.Layout.LoginLayout
+@inject HttpClient Http
+@inject NavigationManager NavigationManager
+@inject IJSRuntime JSRuntime
+@using System.Net.Http.Headers
+@using System.Net.Http.Json
+
+
+<PageTitle>Вхід / Вихід</PageTitle>
+
+@if (Http.DefaultRequestHeaders.Authorization == null)
+    {
+        <div class="card shadow-lg border-0" style="width: 420px; border-radius: 24px; background-color: #0c243c;">
+            <div class="card-body p-5 text-center">
+                <h2 class="text-white fw-bold mb-4">Кабінет Здобувача</h2>
+
+                @if (!string.IsNullOrEmpty(errorMessage))
+                {
+                    <div class="alert alert-danger shadow-sm d-flex align-items-center mb-4 border-0" style="border-radius: 12px;" role="alert">
+                        <div>@errorMessage</div>
+                    </div>
+                }
+
+                <div class="form-floating mb-3">
+                    <input type="text" class="form-control shadow-sm border-0" id="loginInput" placeholder="Введіть логін" @bind="loginModel.Username" style="border-radius: 12px; background-color: #f8f9fa;" />
+                    <label for="loginInput" class="text-muted fw-bold">Логін...</label>
+                </div>
+
+                <div class="form-floating mb-4">
+                    <input type="password" class="form-control shadow-sm border-0" id="passwordInput" placeholder="Введіть пароль" @bind="loginModel.Password" @onkeyup="HandleKeyPress" style="border-radius: 12px; background-color: #f8f9fa;" />
+                    <label for="passwordInput" class="text-muted fw-bold">Пароль...</label>
+                </div>
+
+                <button class="btn w-100 py-3 fw-bold shadow-sm" style="background-color: white; color: #0c243c; border-radius: 12px; font-size: 1.1rem; transition: 0.3s;" @onclick="LoginAsync" disabled="@isLoading">
+                    @if (isLoading)
+                    {
+                        <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                        <span>Авторизація...</span>
+                    }
+                    else
+                    {
+                        <span>Увійти</span>
+                    }
+                </button>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="card shadow-lg border-0 text-center" style="width: 420px; border-radius: 24px; background-color: white;">
+            <div class="card-body p-5">
+                <h3 class="mb-3 fw-bold" style="color: #0c243c;">Ви в системі!</h3>
+                <p class="text-muted mb-4">Авторизація успішна. Тепер ви маєте доступ до функцій розкладу.</p>
+
+                <div class="d-grid gap-3">
+                    <button class="btn py-3 fw-bold text-white shadow-sm" style="background-color: #0c243c; border-radius: 12px;" @onclick="GoToHome">
+                        📚 Перейти до розкладу
+                    </button>
+                    <button class="btn btn-light py-3 fw-bold shadow-sm text-danger" style="border-radius: 12px;" @onclick="Logout">
+                        🚪 Вийти з акаунта
+                    </button>
+                </div>
+            </div>
+        </div>
+    }
+
+@code {
+    private LoginDTO loginModel = new LoginDTO();
+    private string errorMessage = "";
+    private bool isLoading = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Перевіряємо, чи є токен
+        var token = Http.DefaultRequestHeaders.Authorization?.Parameter;
+        
+        if (string.IsNullOrEmpty(token))
+        {
+            // Якщо гість - миттєво кидаємо його на сторінку логіну
+            NavigationManager.NavigateTo("/login");
+            return;
+        }
+
+        // ... далі твій старий код завантаження розкладу ...
+    }
+
+    private async Task LoginAsync()
+    {
+        errorMessage = "";
+        isLoading = true;
+
+        try
+        {
+            var response = await Http.PostAsJsonAsync("api/Users/login", loginModel);
+
+            if (response.IsSuccessStatusCode)
+            {
+                var result = await response.Content.ReadFromJsonAsync<LoginResponseDTO>();
+
+                if (result != null && result.User != null && !string.IsNullOrEmpty(result.User.Token))
+                {
+                    // 1. Встановлюємо токен для поточних HTTP-запитів
+                    Http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", result.User.Token);
+
+                    // 2. ЗБЕРІГАЄМО ТОКЕН У ПАМ'ЯТІ БРАУЗЕРА (Щоб не викидало при F5)
+                    await JSRuntime.InvokeVoidAsync("localStorage.setItem", "authToken", result.User.Token);
+
+                    // Магія: Автоматично перекидаємо на головну сторінку після успішного входу!
+                    NavigationManager.NavigateTo("/");
+                }
+                else
+                {
+                    errorMessage = "Помилка: Токен не отримано від сервера.";
+                }
+            }
+            else
+            {
+                // Робимо красиве і зрозуміле повідомлення замість технічного коду
+                errorMessage = "Неправильний логін або пароль. Спробуйте ще раз.";
+            }
+        }
+        catch (Exception)
+        {
+            errorMessage = "Помилка підключення до сервера. Перевірте з'єднання.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task Logout()
+    {
+        // 1. Очищаємо пам'ять браузера (знищуємо збережений токен)
+        await JSRuntime.InvokeVoidAsync("localStorage.removeItem", "authToken");
+
+        // 2. Очищаємо токен із поточних HTTP-запитів
+        Http.DefaultRequestHeaders.Authorization = null;
+
+        // 3. Перекидаємо на сторінку входу (сторінку перезавантажить наш редирект, але для надійності вказуємо явно)
+        NavigationManager.NavigateTo("/login", forceLoad: true);
+    }
+
+    // Дозволяємо натискати Enter для входу
+    private async Task HandleKeyPress(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            await LoginAsync();
+        }
+    }
+
+    private void GoToHome()
+    {
+        NavigationManager.NavigateTo("/");
+    }
+
+    public class LoginDTO
+    {
+        public string Username { get; set; } = "";
+        public string Password { get; set; } = "";
+    }
+
+    public class LoginResponseDTO
+    {
+        public string? Message { get; set; }
+        public UserDTO? User { get; set; }
+    }
+
+    public class UserDTO
+    {
+        public string Token { get; set; } = "";
+    }
+}

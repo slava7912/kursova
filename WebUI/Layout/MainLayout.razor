@@ -1,0 +1,41 @@
+﻿@inherits LayoutComponentBase
+@inject WebUI.Services.AuthService AuthService
+
+<div class="page">
+    <div class="sidebar">
+        <NavMenu />
+    </div>
+
+    <main>
+        <div class="top-row px-4 d-flex justify-content-between align-items-center" style="border-bottom: 1px solid #d6d5d5;">
+            <span class="text-muted small fw-bold">Система управління розкладом</span>
+        </div>
+
+        <article class="content px-4 pb-5">
+            @if (isReady)
+            {
+                @Body
+            }
+            else
+            {
+                <div class="d-flex justify-content-center align-items-center mt-5">
+                    <div class="spinner-border text-primary" role="status"></div>
+                    <span class="ms-2">Завантаження сесії...</span>
+                </div>
+            }
+        </article>
+    </main>
+</div>
+
+@code {
+    private bool isReady = false; // Блокувальник рендеру сторінки
+
+    protected override async Task OnInitializedAsync()
+    {
+        // 1. Першим ділом ініціалізуємо токен з localStorage
+        await AuthService.InitializeAsync();
+        
+        // 2. Коли токен гарантовано сів у HttpClient, відкриваємо доступ до сторінок
+        isReady = true;
+    }
+}

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>WebUI</title>
+    <base href="/" />
+    <link rel="stylesheet" href="lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="css/app.css?v=2.0" />
+    <link rel="icon" type="image/png" href="favicon.png" />
+    <link href="WebUI.styles.css" rel="stylesheet" />
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <style>
+        /* Кастомний скроллбар */
+        ::-webkit-scrollbar {
+            width: 8px !important;
+            height: 8px !important;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f8f9fa !important;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #0c243c !important;
+            border-radius: 10px !important;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #0d6efd !important;
+        }
+
+        /* Плавна поява сторінки */
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(15px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .page-animate {
+            animation: fadeInUp 0.4s ease-out forwards;
+        }
+
+        /* Hover-ефект для карток розкладу */
+        .schedule-card {
+            transition: transform 0.2s ease, box-shadow 0.2s ease !important;
+        }
+        .schedule-card:hover {
+            transform: translateY(-4px) !important;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1) !important;
+        }
+    </style>
+
+</head>
+
+<body>
+    <div id="app">
+        <svg class="loading-progress">
+            <circle r="40%" cx="50%" cy="50%" />
+            <circle r="40%" cx="50%" cy="50%" />
+        </svg>
+        <div class="loading-progress-text"></div>
+    </div>
+
+    <div id="blazor-error-ui">
+        An unhandled error has occurred.
+        <a href="." class="reload">Reload</a>
+        <span class="dismiss">🗙</span>
+    </div>
+    <script src="_framework/blazor.webassembly.js"></script>
+</body>
+
+</html>

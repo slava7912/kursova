@@ -1,0 +1,309 @@
+@page "/statistics"
+@inject HttpClient Http
+@inject NavigationManager NavigationManager
+
+<PageTitle>Статистика розкладу</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>📊 Аналітика та статистика</h2>
+</div>
+
+@if (isLoading)
+{
+    <div class="d-flex align-items-center mt-4">
+        <div class="spinner-border text-primary me-3" role="status"></div>
+        <span>Аналізуємо базу даних...</span>
+    </div>
+}
+else
+{
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="card shadow-sm border-0 text-white h-100" style="background-color: #0c243c; border-radius: 0.5rem;">
+                <div class="card-body d-flex flex-column justify-content-center align-items-center text-center py-4">
+                    <h6 class="text-uppercase text-muted fw-bold mb-2" style="letter-spacing: 1px; font-size: 0.75rem; color: #a1b5cc !important;">Всього пар на тиждень</h6>
+                    <h2 class="display-5 fw-bold mb-0">@TotalLessons</h2>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card shadow-sm border-0 h-100" style="background-color: #f8f9fa; border-left: 5px solid #0c243c; border-radius: 0.5rem;">
+                <div class="card-body d-flex flex-column justify-content-center">
+                    <h6 class="text-uppercase text-muted fw-bold mb-1" style="letter-spacing: 1px; font-size: 0.75rem;">Зареєстровано груп</h6>
+                    <h3 class="fw-bold text-dark mb-0">🎓 @TotalGroups</h3>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card shadow-sm border-0 h-100" style="background-color: #f8f9fa; border-left: 5px solid #198754; border-radius: 0.5rem;">
+                <div class="card-body d-flex flex-column justify-content-center">
+                    <h6 class="text-uppercase text-muted fw-bold mb-1" style="letter-spacing: 1px; font-size: 0.75rem;">Топ викладач</h6>
+                    <h5 class="fw-bold text-dark mb-1 text-truncate" title="@TopTeacher">👨‍🏫 @TopTeacher</h5>
+                    <small class="text-success fw-bold">@GetWordForm(TopTeacherLessons)</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card shadow-sm border-0 h-100" style="background-color: #f8f9fa; border-left: 5px solid #dc3545; border-radius: 0.5rem;">
+                <div class="card-body d-flex flex-column justify-content-center">
+                    <h6 class="text-uppercase text-muted fw-bold mb-1" style="letter-spacing: 1px; font-size: 0.75rem;">Найзавантаженіший день</h6>
+                    <h4 class="fw-bold text-dark mb-1">🔥 @BusiestDay</h4>
+                    <small class="text-danger fw-bold">@GetWordForm(BusiestDayLessons)</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0 mb-4 rounded-3">
+        <div class="card-header bg-white border-bottom-0 pt-4 pb-0">
+            <h5 class="fw-bold text-dark mb-0">📅 Розподіл навантаження по днях тижня</h5>
+        </div>
+        <div class="card-body pt-3 pb-4">
+            @foreach (var day in daysOfWeek)
+            {
+                var count = GetLessonsCountForDay(day);
+                var percentage = MaxLessonsInDay == 0 ? 0 : (int)Math.Round((double)count / MaxLessonsInDay * 100);
+
+                <div class="mb-3 align-items-center row mx-0">
+                    <div class="col-2 col-md-1 fw-bold text-muted text-end px-0" style="font-size: 0.85rem;">
+                        @day.Substring(0, 3).ToUpper()
+                    </div>
+                    <div class="col-9 col-md-10">
+                        <div class="progress" style="height: 20px; border-radius: 10px; background-color: #e9ecef;">
+                            <div class="progress-bar progress-bar-striped progress-bar-animated"
+                                 role="progressbar"
+                                 style="width: @percentage%; background-color: #0c243c; transition: width 1s ease-in-out;"
+                                 aria-valuenow="@percentage" aria-valuemin="0" aria-valuemax="100">
+                                @if (count > 0) { <span class="fw-bold">@count</span> }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-md-6">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-header text-white fw-bold border-0" style="background-color: #0c243c; border-top-left-radius: 0.5rem; border-top-right-radius: 0.5rem;">
+                    📈 Кількість пар у груп
+                </div>
+                <div class="card-body bg-light p-0">
+                    <ul class="list-group list-group-flush rounded-bottom" style="max-height: 300px; overflow-y: auto;">
+                        @foreach (var stat in groupStats)
+                        {
+                            <li class="list-group-item d-flex justify-content-between align-items-center py-3">
+                                <div class="d-flex align-items-center">
+                                    <div class="d-flex justify-content-center align-items-center text-white fw-bold me-3 shadow-sm" 
+                                         style="width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(135deg, #198754, #146c43); font-size: 0.9rem;">
+                                        @GetInitials(stat.Name)
+                                    </div>
+                                    <span class="fw-bold text-dark">@stat.Name</span>
+                                </div>
+                                <span class="badge rounded-pill text-white shadow-sm" style="background-color: #0c243c; padding: 0.5em 0.8em;">
+                                    @GetWordForm(stat.Count)
+                                </span>
+                            </li>
+                        }
+                        @if (!groupStats.Any())
+                        {
+                            <li class="list-group-item text-center text-muted py-3">Немає даних</li>
+                        }
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-header text-white fw-bold border-0" style="background-color: #0c243c; border-top-left-radius: 0.5rem; border-top-right-radius: 0.5rem;">
+                    👨‍🏫 Навантаження викладачів
+                </div>
+                <div class="card-body bg-light p-0">
+                    <ul class="list-group list-group-flush rounded-bottom" style="max-height: 300px; overflow-y: auto;">
+                        @foreach (var stat in teacherStats)
+                        {
+                            <li class="list-group-item d-flex justify-content-between align-items-center py-3">
+                                <div class="d-flex align-items-center">
+                                    <div class="d-flex justify-content-center align-items-center text-white fw-bold me-3 shadow-sm" 
+                                         style="width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(135deg, #0c243c, #1a4b7c); font-size: 0.9rem;">
+                                        @GetInitials(stat.Name)
+                                    </div>
+                                    <span class="fw-bold text-dark">@stat.Name</span>
+                                </div>
+                                <span class="badge rounded-pill text-white shadow-sm" style="background-color: #0c243c; padding: 0.5em 0.8em;">
+                                    @GetWordForm(stat.Count)
+                                </span>
+                            </li>
+                        }
+                        @if (!teacherStats.Any())
+                        {
+                            <li class="list-group-item text-center text-muted py-3">Немає даних</li>
+                        }
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private bool isLoading = true;
+
+    private List<ScheduleItemDTO>? scheduleItems = new List<ScheduleItemDTO>();
+    private List<GroupDTO>? allGroups = new List<GroupDTO>();
+
+    // KPI Variables
+    private int TotalLessons = 0;
+    private int TotalGroups = 0;
+    private string TopTeacher = "Немає";
+    private int TopTeacherLessons = 0;
+    private string BusiestDay = "Немає";
+    private int BusiestDayLessons = 0;
+    private int MaxLessonsInDay = 0;
+
+    private List<StatItem> groupStats = new List<StatItem>();
+    private List<StatItem> teacherStats = new List<StatItem>();
+
+    private string[] daysOfWeek = { "Понеділок", "Вівторок", "Середа", "Четвер", "П'ятниця" };
+
+    protected override async Task OnInitializedAsync()
+    {
+        // 🔒 ПЕРЕВІРКА БЕЗПЕКИ: Тільки авторизовані користувачі
+        var token = Http.DefaultRequestHeaders.Authorization?.Parameter;
+        if (string.IsNullOrEmpty(token))
+        {
+            NavigationManager.NavigateTo("/login");
+            return;
+        }
+
+        try
+        {
+            // Одночасно завантажуємо розклад і список груп
+            var scheduleTask = Http.GetFromJsonAsync<List<ScheduleItemDTO>>("api/ScheduleItems");
+            var groupsTask = Http.GetFromJsonAsync<List<GroupDTO>>("api/Groups");
+
+            await Task.WhenAll(scheduleTask, groupsTask);
+
+            scheduleItems = scheduleTask.Result ?? new List<ScheduleItemDTO>();
+            allGroups = groupsTask.Result ?? new List<GroupDTO>();
+
+            CalculateStatistics();
+        }
+        catch
+        {
+            // У разі помилки просто покажемо нулі
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void CalculateStatistics()
+    {
+        if (scheduleItems == null || !scheduleItems.Any()) return;
+
+        // 1. Всього пар і груп
+        TotalLessons = scheduleItems.Count;
+        TotalGroups = allGroups?.Count ?? 0;
+
+        // 2. Статистика Викладачів
+        teacherStats = scheduleItems
+            .Where(x => !string.IsNullOrEmpty(x.TeacherName))
+            .GroupBy(x => x.TeacherName)
+            .Select(g => new StatItem { Name = g.Key!, Count = g.Count() })
+            .OrderByDescending(x => x.Count)
+            .ToList();
+
+        if (teacherStats.Any())
+        {
+            TopTeacher = teacherStats.First().Name;
+            TopTeacherLessons = teacherStats.First().Count;
+        }
+
+        // 3. Статистика Груп
+        groupStats = scheduleItems
+            .Where(x => !string.IsNullOrEmpty(x.GroupName))
+            .GroupBy(x => x.GroupName)
+            .Select(g => new StatItem { Name = "Група " + g.Key, Count = g.Count() })
+            .OrderByDescending(x => x.Count)
+            .ToList();
+
+        // 4. Аналіз по днях тижня
+        var dayGroups = scheduleItems
+            .Where(x => !string.IsNullOrEmpty(x.DayOfWeek))
+            .GroupBy(x => x.DayOfWeek)
+            .ToList();
+
+        if (dayGroups.Any())
+        {
+            var busiest = dayGroups.OrderByDescending(g => g.Count()).First();
+            BusiestDay = busiest.Key;
+            BusiestDayLessons = busiest.Count();
+            MaxLessonsInDay = BusiestDayLessons; // Для розрахунку 100% у діаграмі
+        }
+    }
+
+    private int GetLessonsCountForDay(string day)
+    {
+        return scheduleItems?.Count(x => string.Equals(x.DayOfWeek, day, StringComparison.OrdinalIgnoreCase)) ?? 0;
+    }
+
+    // --- НОВІ МЕТОДИ ДЛЯ ІНТЕРФЕЙСУ ---
+
+    private string GetWordForm(int count)
+    {
+        int remainder10 = count % 10;
+        int remainder100 = count % 100;
+
+        if (remainder10 == 1 && remainder100 != 11)
+            return $"{count} пара";
+        if (remainder10 >= 2 && remainder10 <= 4 && (remainder100 < 10 || remainder100 >= 20))
+            return $"{count} пари";
+        
+        return $"{count} пар";
+    }
+
+    private string GetInitials(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return "??";
+        
+        // Відкидаємо слово "Група", щоб взяти ініціали з самої назви (напр. ПІ-1)
+        string cleanName = name.Replace("Група ", "");
+        
+        var parts = cleanName.Split(new[] { ' ', '-' }, StringSplitOptions.RemoveEmptyEntries);
+        
+        if (parts.Length == 0) return "??";
+        if (parts.Length == 1) 
+        {
+            return cleanName.Length > 1 ? cleanName.Substring(0, 2).ToUpper() : cleanName.ToUpper();
+        }
+        
+        return (parts[0].Substring(0, 1) + parts[1].Substring(0, 1)).ToUpper();
+    }
+
+    // --- КЛАСИ ДАНИХ ---
+
+    public class StatItem
+    {
+        public string Name { get; set; } = string.Empty;
+        public int Count { get; set; }
+    }
+
+    public class ScheduleItemDTO
+    {
+        public string? TeacherName { get; set; }
+        public string? GroupName { get; set; }
+        public string? DayOfWeek { get; set; }
+    }
+
+    public class GroupDTO
+    {
+        public int Id { get; set; }
+    }
+}

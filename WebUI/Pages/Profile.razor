@@ -1,0 +1,163 @@
+@page "/profile"
+@inject HttpClient Http
+@inject NavigationManager NavigationManager
+@inject IJSRuntime JSRuntime
+
+<PageTitle>Мій профіль</PageTitle>
+
+<div class="container mt-4">
+    <div class="row justify-content-center">
+        <div class="col-md-6 col-lg-5">
+            <div class="card shadow-sm border-0 rounded-3 pb-3">
+                <div class="card-header text-white fw-bold border-0 text-center py-3" style="background-color: #0c243c; border-top-left-radius: 0.5rem; border-top-right-radius: 0.5rem;">
+                    👤 Особистий кабінет
+                </div>
+                <div class="card-body bg-light p-4">
+                    
+                    <div class="text-center mb-4 pb-4 border-bottom position-relative">
+                        
+                        <div class="d-flex justify-content-center align-items-center text-white fw-bold shadow-sm mx-auto mb-3" 
+                             style="width: 100px; height: 100px; border-radius: 50%; background: linear-gradient(135deg, #0c243c, #1a4b7c); font-size: 2.5rem; letter-spacing: 2px;">
+                            @GetInitials(username)
+                        </div>
+
+                        <h3 class="fw-bold text-dark mb-2">@username</h3>
+                        <span class="badge shadow-sm px-3 py-2" style="background-color: #198754; font-size: 0.85rem;">Роль: @role</span>
+                        
+                        <button class="btn btn-sm btn-outline-danger position-absolute top-0 end-0 mt-1 me-1 shadow-sm" 
+                                style="border-radius: 0.5rem;" title="Вийти з акаунта" @onclick="LogoutAsync">
+                            <span class="oi oi-account-logout fw-bold"></span> Вийти
+                        </button>
+                    </div>
+
+                    <h6 class="fw-bold text-muted mb-3 text-uppercase" style="letter-spacing: 1px; font-size: 0.8rem;">Зміна пароля</h6>
+                    
+                    @if (!string.IsNullOrEmpty(message))
+                    {
+                        <div class="alert @(isSuccess ? "alert-success" : "alert-danger") py-2 small shadow-sm border-0">
+                            @(isSuccess ? "✅" : "❌") @message
+                        </div>
+                    }
+
+                    <div class="form-floating mb-4">
+                        <input type="password" class="form-control shadow-sm border-0" id="newPass" placeholder="Новий пароль" @bind="newPassword">
+                        <label for="newPass" class="text-muted">Введіть новий пароль</label>
+                    </div>
+
+                    <button class="btn w-100 py-2 fw-bold text-white shadow-sm" style="background-color: #0c243c; transition: 0.3s;" @onclick="ChangePasswordAsync">
+                        💾 Зберегти новий пароль
+                    </button>
+                    
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private string username = "Невідомо";
+    private string role = "Гість";
+    private string newPassword = "";
+    
+    private string message = "";
+    private bool isSuccess = false;
+
+    protected override void OnInitialized()
+    {
+        ReadDataFromToken();
+        
+        // Якщо користувач не авторизований, викидаємо його на сторінку входу
+        if (string.IsNullOrEmpty(username) || username == "Невідомо")
+        {
+            NavigationManager.NavigateTo("/login");
+        }
+    }
+
+    private void ReadDataFromToken()
+    {
+        var token = Http.DefaultRequestHeaders.Authorization?.Parameter;
+        if (string.IsNullOrEmpty(token)) return;
+        try
+        {
+            var payload = token.Split('.')[1];
+            var base64 = payload.PadRight(payload.Length + (4 - payload.Length % 4) % 4, '=');
+            var jsonBytes = Convert.FromBase64String(base64);
+            var keyValues = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, object>>(jsonBytes);
+            
+            // Дістаємо роль
+            var roleClaim = keyValues?.FirstOrDefault(kvp => kvp.Key.EndsWith("role", StringComparison.OrdinalIgnoreCase));
+            if (roleClaim.HasValue && roleClaim.Value.Key != null) role = roleClaim.Value.Value?.ToString() ?? "Гість";
+
+            // Дістаємо логін
+            var nameClaim = keyValues?.FirstOrDefault(kvp => 
+                kvp.Key.EndsWith("name", StringComparison.OrdinalIgnoreCase) || 
+                kvp.Key.EndsWith("unique_name", StringComparison.OrdinalIgnoreCase));
+            if (nameClaim.HasValue && nameClaim.Value.Key != null) username = nameClaim.Value.Value?.ToString() ?? "Невідомо";
+        }
+        catch { }
+    }
+
+    // НОВИЙ МЕТОД ДЛЯ ГЕНЕРАЦІЇ ІНІЦІАЛІВ
+    private string GetInitials(string fullName)
+    {
+        if (string.IsNullOrWhiteSpace(fullName) || fullName == "Невідомо") return "??";
+        
+        var parts = fullName.Split(new[] { ' ', '-' }, StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 0) return "??";
+        
+        // Якщо одне слово (наприклад, логін "admin" або "user")
+        if (parts.Length == 1) 
+        {
+            return parts[0].Length > 1 ? parts[0].Substring(0, 2).ToUpper() : parts[0].ToUpper();
+        }
+        
+        // Якщо кілька слів (наприклад, "Діхтяренко Вячеслав")
+        return (parts[0].Substring(0, 1) + parts[1].Substring(0, 1)).ToUpper();
+    }
+
+    // НОВИЙ МЕТОД ДЛЯ КНОПКИ "ВИЙТИ"
+    private async Task LogoutAsync()
+    {
+        // Видаляємо токен з пам'яті браузера (Зверни увагу: перевір, чи ти використовуєш "authToken" чи "token")
+        await JSRuntime.InvokeVoidAsync("localStorage.removeItem", "authToken");
+        
+        // Очищаємо HttpClient
+        Http.DefaultRequestHeaders.Authorization = null;
+        
+        // Перекидаємо на сторінку логіну і примусово оновлюємо стан програми
+        NavigationManager.NavigateTo("/login", forceLoad: true);
+    }
+
+    private async Task ChangePasswordAsync()
+    {
+        if (string.IsNullOrWhiteSpace(newPassword) || newPassword.Length < 3)
+        {
+            isSuccess = false;
+            message = "Пароль має містити щонайменше 3 символи.";
+            return;
+        }
+
+        try
+        {
+            var request = new { Username = username, NewPassword = newPassword };
+            var response = await Http.PostAsJsonAsync("api/Users/change-password", request);
+
+            if (response.IsSuccessStatusCode)
+            {
+                isSuccess = true;
+                message = "Пароль успішно оновлено!";
+                newPassword = ""; // очищаємо поле після успіху
+            }
+            else
+            {
+                isSuccess = false;
+                message = "Помилка при зміні пароля на сервері.";
+            }
+        }
+        catch (Exception)
+        {
+            isSuccess = false;
+            message = "Критична помилка з'єднання з сервером.";
+        }
+    }
+}

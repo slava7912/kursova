@@ -1,0 +1,196 @@
+.loading-progress {
+    position: relative;
+    display: block;
+    width: 8rem;
+    height: 8rem;
+    margin: 20vh auto 1rem auto;
+}
+
+.loading-progress circle {
+    fill: none;
+    stroke: #e0e0e0;
+    stroke-width: 0.6rem;
+    transform-origin: 50% 50%;
+    transform: rotate(-90deg);
+}
+
+.loading-progress circle:last-child {
+    stroke: #1b6ec2;
+    stroke-dasharray: calc(3.141 * var(--blazor-load-percentage, 0%) * 0.8), 500%;
+    transition: stroke-dasharray 0.05s ease-in-out;
+}
+
+html, body {
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+}
+
+h1:focus {
+  outline: none;
+}
+
+a, .btn-link {
+  color: #0071c1;
+}
+
+.btn-primary {
+  color: #fff;
+  background-color: #1b6ec2;
+  border-color: #1861ac;
+}
+
+.btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
+  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
+}
+
+.content {
+  padding-top: 1.1rem;
+}
+
+.valid.modified:not([type=checkbox]) {
+  outline: 1px solid #26b050;
+}
+
+.invalid {
+  outline: 1px solid red;
+}
+
+.validation-message {
+  color: red;
+}
+
+/* --- НАШІ НОВІ СТИЛІ --- */
+
+/* Перебиваємо фіолетовий градієнт на глибокий темно-синій колір */
+.sidebar {
+    background-image: none !important;
+    background-color: #002147 !important; 
+}
+
+/* Робимо верхню частину меню (де логотип) трохи темнішою для гарного контрасту */
+.sidebar .top-row {
+    background-color: rgba(0, 0, 0, 0.2) !important;
+}
+
+/* Ховаємо системну плашку помилок Blazor (вона з'явиться тільки якщо буде реальна помилка) */
+#blazor-error-ui {
+    display: none;
+}
+
+/* ========================================= */
+/* СТИЛІ ДЛЯ ДРУКУ ТА ЕКСПОРТУ В PDF         */
+/* ========================================= */
+@media print {
+    /* 1. Ховаємо зайве */
+    .sidebar, .top-row, .d-print-none, .card-header, #blazor-error-ui {
+        display: none !important;
+    }
+    .table .btn, .table button {
+        display: none !important;
+    }
+
+    /* 2. ЛАЙФХАК: Трансформація сторінки */
+    body {
+        transform: scale(0.9); /* Стискаємо весь контент на 10% */
+        transform-origin: top left; /* Точка відліку стискання - лівий верхній кут */
+        background-color: white !important; 
+        color: black !important;
+        width: 110%; /* Компенсуємо стискання по ширині */
+    }
+
+    main { margin: 0 !important; padding: 0 !important; }
+    .page { flex-direction: column !important; }
+
+    /* 3. Компактний заголовок */
+    .d-print-block h1 { font-size: 20px !important; margin-bottom: 0 !important; }
+    .d-print-block h4 { font-size: 13px !important; margin-top: 2px !important; }
+    .d-print-block { margin-bottom: 5px !important; padding-bottom: 5px !important; }
+
+    /* 4. Налаштування таблиці */
+    .table {
+        border-collapse: collapse !important;
+        width: 100% !important;
+        font-size: 11px !important;
+        margin-bottom: 0 !important;
+    }
+    .table th, .table td {
+        border: 1px solid #ccc !important;
+        color: black !important;
+        background-color: white !important;
+        padding: 2px 4px !important;
+        line-height: 1 !important;
+    }
+
+    /* 5. Вбиваємо відступи */
+    .table div, .table p, .table h6, .table span, .badge {
+        margin-bottom: 0 !important;
+        margin-top: 0 !important;
+        padding-top: 0 !important;
+        padding-bottom: 0 !important;
+    }
+    .card { border: none !important; box-shadow: none !important; }
+
+    /* 6. Поля принтера */
+    @page {
+        size: landscape;
+        margin: 0mm; 
+    }
+
+    /* Анімація для скелетного завантаження */
+/* Анімація для скелетного завантаження */
+@keyframes skeleton-loading {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+}
+
+.skeleton-box {
+    background: linear-gradient(90deg, #ececec 25%, #f8f9fa 50%, #ececec 75%);
+    background-size: 200% 100%;
+    animation: skeleton-loading 1.5s infinite linear;
+}
+
+/* =========================================
+   ПРЕМІУМ ВІЗУАЛ (Косметичні покращення)
+========================================= */
+
+/* 1. Кастомний скроллбар (тонкий і стильний) */
+::-webkit-scrollbar {
+    width: 8px;
+}
+::-webkit-scrollbar-track {
+    background: #f8f9fa;
+}
+::-webkit-scrollbar-thumb {
+    background: #0c243c;
+    border-radius: 10px;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: #0d6efd;
+}
+
+/* 2. Плавна поява контенту знизу вгору */
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.page-animate {
+    animation: fadeInUp 0.5s ease-out forwards;
+}
+
+/* 3. Інтерактивні картки розкладу (Мікро-взаємодія) */
+.schedule-card {
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+    border: 1px solid rgba(0,0,0,0.05);
+}
+
+.schedule-card:hover {
+    transform: translateY(-5px); /* Картка плавно піднімається */
+    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.1) !important; /* Відкидає більшу тінь */
+}
+}

@@ -1,0 +1,552 @@
+@page "/admin"
+@inject HttpClient Http
+@inject IJSRuntime JSRuntime
+
+<PageTitle>Панель керування</PageTitle>
+
+@if (userRole != "Admin")
+{
+    <div class="alert alert-danger mt-4 text-center shadow-sm">
+        <h4>⛔ Доступ заборонено</h4>
+        <p>Ця сторінка доступна лише для Адміністраторів.</p>
+    </div>
+}
+else
+{
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>Керування даними ⚙️</h2>
+    </div>
+
+    <div class="row g-4 mb-4">
+        <div class="col-md-6">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-header text-white fw-bold border-0" style="background-color: #0c243c; border-top-left-radius: 0.5rem; border-top-right-radius: 0.5rem;">🎓 Групи</div>
+                <div class="card-body bg-light">
+                    <div class="input-group mb-3">
+                        <input type="text" class="form-control" placeholder="Назва (напр. ПІ-3)" @bind="newGroupName">
+                        <button class="btn btn-primary fw-bold" @onclick="AddGroupAsync">Додати</button>
+                    </div>
+                    @if (!string.IsNullOrEmpty(groupMessage)) { <div class="alert alert-info py-2 small">@groupMessage</div> }
+                    
+                    <ul class="list-group list-group-flush border rounded" style="max-height: 250px; overflow-y: auto;">
+                        @if (allGroups == null) { <li class="list-group-item text-center">Завантаження...</li> }
+                        else if (!allGroups.Any()) { <li class="list-group-item text-center text-muted">Порожньо</li> }
+                        else
+                        {
+                            @foreach (var g in allGroups)
+                            {
+                                <li class="list-group-item d-flex justify-content-between align-items-center py-1">
+                                    <span class="fw-bold text-dark">@g.Name</span>
+                                    <button class="btn btn-sm btn-outline-danger border-0" @onclick="() => DeleteGroupAsync(g.Id)">🗑</button>
+                                </li>
+                            }
+                        }
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-header text-white fw-bold border-0" style="background-color: #0c243c; border-top-left-radius: 0.5rem; border-top-right-radius: 0.5rem;">🚪 Аудиторії</div>
+                <div class="card-body bg-light">
+                    <div class="input-group mb-3">
+                        <input type="text" class="form-control" placeholder="Назва (напр. 1.111)" @bind="newAuditoriumName">
+                        <button class="btn btn-primary fw-bold" @onclick="AddAuditoriumAsync">Додати</button>
+                    </div>
+                    @if (!string.IsNullOrEmpty(auditoriumMessage)) { <div class="alert alert-info py-2 small">@auditoriumMessage</div> }
+                    
+                    <ul class="list-group list-group-flush border rounded" style="max-height: 250px; overflow-y: auto;">
+                        @if (allAuditoriums == null) { <li class="list-group-item text-center">Завантаження...</li> }
+                        else if (!allAuditoriums.Any()) { <li class="list-group-item text-center text-muted">Порожньо</li> }
+                        else
+                        {
+                            @foreach (var a in allAuditoriums)
+                            {
+                                <li class="list-group-item d-flex justify-content-between align-items-center py-1">
+                                    <span class="fw-bold text-dark">@a.Name</span>
+                                    <button class="btn btn-sm btn-outline-danger border-0" @onclick="() => DeleteAuditoriumAsync(a.Id)">🗑</button>
+                                </li>
+                            }
+                        }
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-header text-white fw-bold border-0" style="background-color: #0c243c; border-top-left-radius: 0.5rem; border-top-right-radius: 0.5rem;">📚 Дисципліни</div>
+                <div class="card-body bg-light">
+                    <div class="input-group mb-3">
+                        <input type="text" class="form-control" placeholder="Назва предмету" @bind="newDisciplineName">
+                        <button class="btn btn-primary fw-bold" @onclick="AddDisciplineAsync">Додати</button>
+                    </div>
+                    @if (!string.IsNullOrEmpty(disciplineMessage)) { <div class="alert alert-info py-2 small">@disciplineMessage</div> }
+                    
+                    <ul class="list-group list-group-flush border rounded" style="max-height: 250px; overflow-y: auto;">
+                        @if (allDisciplines == null) { <li class="list-group-item text-center">Завантаження...</li> }
+                        else if (!allDisciplines.Any()) { <li class="list-group-item text-center text-muted">Порожньо</li> }
+                        else
+                        {
+                            @foreach (var d in allDisciplines)
+                            {
+                                <li class="list-group-item d-flex justify-content-between align-items-center py-1">
+                                    <span class="fw-bold text-dark">@d.Name</span>
+                                    <button class="btn btn-sm btn-outline-danger border-0" @onclick="() => DeleteDisciplineAsync(d.Id)">🗑</button>
+                                </li>
+                            }
+                        }
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-header text-white fw-bold border-0" style="background-color: #0c243c; border-top-left-radius: 0.5rem; border-top-right-radius: 0.5rem;">👨‍🏫 Викладачі</div>
+                <div class="card-body bg-light">
+                    <div class="input-group mb-3">
+                        <input type="text" class="form-control" placeholder="Прізвище" @bind="newTeacherLastName">
+                        <input type="text" class="form-control" placeholder="Ім'я" @bind="newTeacherFirstName">
+                        <button class="btn btn-primary fw-bold" @onclick="AddTeacherAsync">Додати</button>
+                    </div>
+                    @if (!string.IsNullOrEmpty(teacherMessage)) { <div class="alert alert-info py-2 small">@teacherMessage</div> }
+                    
+                    <ul class="list-group list-group-flush border rounded" style="max-height: 250px; overflow-y: auto;">
+                        @if (allTeachers == null) { <li class="list-group-item text-center">Завантаження...</li> }
+                        else if (!allTeachers.Any()) { <li class="list-group-item text-center text-muted">Порожньо</li> }
+                        else
+                        {
+                            @foreach (var t in allTeachers)
+                            {
+                                <li class="list-group-item d-flex justify-content-between align-items-center py-1">
+                                    <span class="fw-bold text-dark">@t.LastName @t.FirstName</span>
+                                    <button class="btn btn-sm btn-outline-danger border-0" @onclick="() => DeleteTeacherAsync(t.Id)">🗑</button>
+                                </li>
+                            }
+                        }
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12">
+            <div class="card shadow-sm border-0 mb-5">
+                <div class="card-header text-white fw-bold border-0" style="background-color: #0c243c; border-top-left-radius: 0.5rem; border-top-right-radius: 0.5rem;">👥 Користувачі (Студенти та Адміни)</div>
+                <div class="card-body bg-light">
+                    
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-3">
+                            <input type="text" class="form-control shadow-sm border-0" placeholder="Логін користувача" @bind="newUsername">
+                        </div>
+                        <div class="col-md-3">
+                            <input type="password" class="form-control shadow-sm border-0" placeholder="Пароль" @bind="newPassword">
+                        </div>
+                        <div class="col-md-2">
+                            <select class="form-select shadow-sm border-0" @bind="newUserRole">
+                                <option value="User">Студент</option>
+                                <option value="Teacher">Викладач</option>
+                                <option value="Management">Управлінський склад</option>
+                                <option value="Editor">Редактор</option>
+                                <option value="Admin">Адмін</option>
+                            </select>
+                        </div>
+                        <div class="col-md-2">
+                            <select class="form-select shadow-sm border-0" @bind="newUserGroupId" disabled="@(newUserRole != "User")">
+                                <option value="0">Без групи...</option>
+                                @if (allGroups != null)
+                                {
+                                    @foreach (var g in allGroups) { <option value="@g.Id">@g.Name</option> }
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-2">
+                            <button class="btn btn-primary w-100 fw-bold shadow-sm" @onclick="AddUserAsync">➕ Додати</button>
+                        </div>
+                    </div>
+
+                    @if (!string.IsNullOrEmpty(userMessage)) { <div class="alert alert-info py-2 small">@userMessage</div> }
+
+                    <div class="table-responsive rounded border bg-white mt-3">
+                        <table class="table table-hover mb-0">
+                            <thead class="bg-light text-muted small">
+                                <tr>
+                                    <th>Логін</th>
+                                    <th>Роль</th>
+                                    <th>Група</th>
+                                    <th class="text-end">Дія</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @if (allUsers == null)
+                                {
+                                    <tr><td colspan="4" class="text-center">Завантаження...</td></tr>
+                                }
+                                else if (!allUsers.Any())
+                                {
+                                    <tr><td colspan="4" class="text-center text-muted">Користувачів не знайдено</td></tr>
+                                }
+                                else
+                                {
+                                    @foreach (var u in allUsers)
+                                    {
+                                        <tr>
+                                            <td class="fw-bold text-dark align-middle">@u.Username</td>
+                                            <td class="align-middle">
+                                                <span class="badge @(u.Role == "Admin" ? "bg-danger" : u.Role == "Editor" ? "bg-warning text-dark" : "bg-secondary")">
+                                                    @u.Role
+                                                </span>
+                                            </td>
+                                            <td class="align-middle">
+                                                @if (u.GroupId.HasValue && u.GroupId.Value > 0)
+                                                {
+                                                    var groupName = allGroups?.FirstOrDefault(g => g.Id == u.GroupId.Value)?.Name ?? $"ID:{u.GroupId}";
+                                                    <span class="badge bg-light text-dark border">@groupName</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="text-muted small">-</span>
+                                                }
+                                            </td>
+                                            <td class="text-end align-middle">
+                                                @if (u.Username != "slava" && u.Username != "admin") 
+                                                {
+                                                    <button class="btn btn-sm btn-outline-danger border-0" @onclick="() => DeleteUserAsync(u.Id)">🗑 Видалити</button>
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+    </div>
+}
+
+@code {
+    private string userRole = "";
+
+    // Дані для списків
+    private List<GroupDTO>? allGroups;
+    private List<AuditoriumDTO>? allAuditoriums;
+    private List<DisciplineDTO>? allDisciplines;
+    private List<TeacherDTO>? allTeachers;
+    private List<UserDTO>? allUsers;
+
+    // Змінні для нових записів
+    private string newGroupName = "";
+    private string newAuditoriumName = "";
+    private string newDisciplineName = "";
+    private string newTeacherFirstName = "";
+    private string newTeacherLastName = "";
+    
+    // Змінні для нового користувача
+    private string newUsername = "";
+    private string newPassword = "";
+    private string newUserRole = "User";
+    private int newUserGroupId = 0;
+
+    // Повідомлення для кожного блоку
+    private string groupMessage = "";
+    private string auditoriumMessage = "";
+    private string disciplineMessage = "";
+    private string teacherMessage = "";
+    private string userMessage = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        
+        ReadRoleFromToken();
+        
+        if (userRole == "Admin")
+        {
+            await LoadAllDataAsync();
+        }
+    }
+
+    // 2. Абсолютно новий метод (просто встав його будь-де всередині @code)
+    private async Task RestoreTokenOnRefreshAsync()
+    {
+        if (Http.DefaultRequestHeaders.Authorization == null)
+        {
+            // Увага: перевір, під яким ключем ти зберігаєш токен при логіні. 
+            // Якщо там "authToken" замість "token", зміни це слово тут.
+            var savedToken = await JSRuntime.InvokeAsync<string>("localStorage.getItem", "token");
+            
+            if (!string.IsNullOrEmpty(savedToken))
+            {
+                Http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", savedToken);
+            }
+        }
+    }
+
+    private void ReadRoleFromToken()
+    {
+        var token = Http.DefaultRequestHeaders.Authorization?.Parameter;
+        if (string.IsNullOrEmpty(token)) return;
+        try
+        {
+            var payload = token.Split('.')[1];
+            switch (payload.Length % 4)
+            {
+                case 2: payload += "=="; break;
+                case 3: payload += "="; break;
+            }
+            var jsonBytes = Convert.FromBase64String(payload);
+            var keyValues = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, object>>(jsonBytes);
+            
+            var roleClaim = keyValues?.FirstOrDefault(kvp => kvp.Key.EndsWith("role", StringComparison.OrdinalIgnoreCase));
+            if (roleClaim.HasValue && roleClaim.Value.Key != null)
+            {
+                userRole = roleClaim.Value.Value?.ToString() ?? "";
+            }
+        }
+        catch { userRole = ""; }
+    }
+
+    private async Task LoadAllDataAsync()
+    {
+        try { allGroups = await Http.GetFromJsonAsync<List<GroupDTO>>("api/Groups"); } catch {}
+        try { allAuditoriums = await Http.GetFromJsonAsync<List<AuditoriumDTO>>("api/Auditoriums"); } catch {}
+        try { allDisciplines = await Http.GetFromJsonAsync<List<DisciplineDTO>>("api/Disciplines"); } catch {}
+        try { allTeachers = await Http.GetFromJsonAsync<List<TeacherDTO>>("api/Teachers"); } catch {}
+        try { allUsers = await Http.GetFromJsonAsync<List<UserDTO>>("api/Users"); } catch {}
+    }
+
+    // --- ЛОГІКА ДЛЯ КОРИСТУВАЧІВ ---
+    private async Task AddUserAsync()
+    {
+        if (string.IsNullOrWhiteSpace(newUsername) || string.IsNullOrWhiteSpace(newPassword)) 
+        {
+            userMessage = "❌ Логін та пароль є обов'язковими!";
+            return;
+        }
+
+        try
+        {
+            var newUser = new UserDTO 
+            { 
+                Username = newUsername, 
+                Password = newPassword, 
+                Role = newUserRole,
+                // Якщо обрано адміна чи редактора, група не потрібна
+                GroupId = (newUserRole == "User" && newUserGroupId > 0) ? newUserGroupId : null 
+            };
+
+            var response = await Http.PostAsJsonAsync("api/Users/register", newUser);
+            if (response.IsSuccessStatusCode) 
+            { 
+                userMessage = "✅ Користувача успішно зареєстровано!"; 
+                newUsername = ""; newPassword = ""; newUserRole = "User"; newUserGroupId = 0;
+                await LoadAllDataAsync(); 
+            }
+            else
+            {
+                userMessage = "❌ Помилка реєстрації. Можливо, такий логін вже існує.";
+            }
+        }
+        catch (Exception ex) { userMessage = "Помилка: " + ex.Message; }
+    }
+
+    private async Task DeleteUserAsync(int id)
+    {
+        try 
+        {
+            var response = await Http.DeleteAsync($"api/Users/{id}");
+            if (response.IsSuccessStatusCode) 
+            { 
+                userMessage = ""; // Очищаємо старі повідомлення
+                await LoadAllDataAsync(); 
+            }
+            else 
+            { 
+                // Читаємо реальну помилку з бекенду
+                var errorMessage = await response.Content.ReadAsStringAsync();
+                _ = JSRuntime.InvokeVoidAsync("Swal.fire", new
+                {
+                    icon = "error",
+                    title = "Помилка видалення!",
+                    text = $"Статус: {response.StatusCode}. Деталі: {errorMessage}",
+                    confirmButtonColor = "#dc3545"
+                });
+            }
+        }
+        catch (Exception ex) 
+        { 
+            _ = JSRuntime.InvokeVoidAsync("Swal.fire", "Помилка з'єднання!", ex.Message, "error"); 
+        }
+    }
+
+    // --- ЛОГІКА ДЛЯ ГРУП ---
+    // --- ЛОГІКА ДЛЯ ГРУП ---
+    private async Task AddGroupAsync()
+    {
+        if (string.IsNullOrWhiteSpace(newGroupName)) return;
+        
+        string cleanName = newGroupName.Trim();
+
+        // Перевірка на дублікат (незалежно від регістру)
+        if (allGroups != null && allGroups.Any(g => g.Name.Equals(cleanName, StringComparison.OrdinalIgnoreCase)))
+        {
+            _ = JSRuntime.InvokeVoidAsync("Swal.fire", "Помилка!", $"Група '{cleanName}' вже існує в базі.", "warning");
+            return;
+        }
+
+        try
+        {
+            var response = await Http.PostAsJsonAsync("api/Groups", new GroupDTO { Name = cleanName });
+            if (response.IsSuccessStatusCode) { groupMessage = "✅ Додано!"; newGroupName = ""; await LoadAllDataAsync(); }
+        }
+        catch (Exception ex) { groupMessage = "Помилка: " + ex.Message; }
+    }
+    
+    private async Task DeleteGroupAsync(int id)
+    {
+        try 
+        {
+            var response = await Http.DeleteAsync($"api/Groups/{id}");
+            if (response.IsSuccessStatusCode) 
+            { 
+                groupMessage = ""; 
+                await LoadAllDataAsync(); 
+            }
+            else 
+            { 
+                // Читаємо реальну помилку з бекенду
+                var errorMessage = await response.Content.ReadAsStringAsync();
+                _ = JSRuntime.InvokeVoidAsync("Swal.fire", new
+                {
+                    icon = "error",
+                    title = "Помилка видалення групи!",
+                    text = $"Статус: {response.StatusCode}. Деталі: {errorMessage}",
+                    confirmButtonColor = "#dc3545"
+                });
+            }
+        }
+        catch (Exception ex) 
+        { 
+            _ = JSRuntime.InvokeVoidAsync("Swal.fire", "Помилка з'єднання!", ex.Message, "error"); 
+        }
+    }
+
+    // --- ЛОГІКА ДЛЯ АУДИТОРІЙ ---
+    private async Task AddAuditoriumAsync()
+    {
+        if (string.IsNullOrWhiteSpace(newAuditoriumName)) return;
+
+        string cleanName = newAuditoriumName.Trim();
+
+        // Перевірка на дублікат
+        if (allAuditoriums != null && allAuditoriums.Any(a => a.Name.Equals(cleanName, StringComparison.OrdinalIgnoreCase)))
+        {
+            _ = JSRuntime.InvokeVoidAsync("Swal.fire", "Помилка!", $"Аудиторія '{cleanName}' вже існує.", "warning");
+            return;
+        }
+
+        try
+        {
+            var response = await Http.PostAsJsonAsync("api/Auditoriums", new AuditoriumDTO { Name = cleanName });
+            if (response.IsSuccessStatusCode) { auditoriumMessage = "✅ Додано!"; newAuditoriumName = ""; await LoadAllDataAsync(); }
+        }
+        catch (Exception ex) { auditoriumMessage = "Помилка: " + ex.Message; }
+    }
+    
+    private async Task DeleteAuditoriumAsync(int id)
+    {
+        var response = await Http.DeleteAsync($"api/Auditoriums/{id}");
+        if (response.IsSuccessStatusCode) { auditoriumMessage = "🗑 Видалено!"; await LoadAllDataAsync(); }
+        else { auditoriumMessage = "❌ Неможливо видалити (прив'язано до розкладу)."; }
+    }
+
+    // --- ЛОГІКА ДЛЯ ДИСЦИПЛІН ---
+    private async Task AddDisciplineAsync()
+    {
+        if (string.IsNullOrWhiteSpace(newDisciplineName)) return;
+
+        string cleanName = newDisciplineName.Trim();
+
+        // Перевірка на дублікат
+        if (allDisciplines != null && allDisciplines.Any(d => d.Name.Equals(cleanName, StringComparison.OrdinalIgnoreCase)))
+        {
+            _ = JSRuntime.InvokeVoidAsync("Swal.fire", "Помилка!", $"Дисципліна '{cleanName}' вже існує.", "warning");
+            return;
+        }
+
+        try
+        {
+            var response = await Http.PostAsJsonAsync("api/Disciplines", new DisciplineDTO { Name = cleanName });
+            if (response.IsSuccessStatusCode) { disciplineMessage = "✅ Додано!"; newDisciplineName = ""; await LoadAllDataAsync(); }
+        }
+        catch (Exception ex) { disciplineMessage = "Помилка: " + ex.Message; }
+    }
+    
+    private async Task DeleteDisciplineAsync(int id)
+    {
+        try 
+        {
+            var response = await Http.DeleteAsync($"api/Disciplines/{id}");
+            if (response.IsSuccessStatusCode) 
+            { 
+                disciplineMessage = ""; 
+                await LoadAllDataAsync(); 
+            }
+            else 
+            { 
+                var errorMessage = await response.Content.ReadAsStringAsync();
+                _ = JSRuntime.InvokeVoidAsync("Swal.fire", new
+                {
+                    icon = "error",
+                    title = "Помилка видалення!",
+                    text = $"Статус: {response.StatusCode}. Деталі: {errorMessage}",
+                    confirmButtonColor = "#dc3545"
+                });
+            }
+        }
+        catch (Exception ex) 
+        { 
+            _ = JSRuntime.InvokeVoidAsync("Swal.fire", "Помилка з'єднання!", ex.Message, "error"); 
+        }
+    }
+
+    
+
+    // --- ЛОГІКА ДЛЯ ВИКЛАДАЧІВ ---
+    private async Task AddTeacherAsync()
+    {
+        if (string.IsNullOrWhiteSpace(newTeacherFirstName) || string.IsNullOrWhiteSpace(newTeacherLastName)) return;
+        try
+        {
+            var response = await Http.PostAsJsonAsync("api/Teachers", new TeacherDTO { FirstName = newTeacherFirstName, LastName = newTeacherLastName });
+            if (response.IsSuccessStatusCode) { teacherMessage = "✅ Додано!"; newTeacherFirstName = ""; newTeacherLastName = ""; await LoadAllDataAsync(); }
+        }
+        catch (Exception ex) { teacherMessage = "Помилка: " + ex.Message; }
+    }
+    private async Task DeleteTeacherAsync(int id)
+    {
+        var response = await Http.DeleteAsync($"api/Teachers/{id}");
+        if (response.IsSuccessStatusCode) { teacherMessage = "🗑 Видалено!"; await LoadAllDataAsync(); }
+        else { teacherMessage = "❌ Неможливо видалити (прив'язано до розкладу)."; }
+    }
+
+    // DTO класи для адмінки
+    public class GroupDTO { public int Id { get; set; } public string Name { get; set; } = string.Empty; }
+    public class AuditoriumDTO { public int Id { get; set; } public string Name { get; set; } = string.Empty; }
+    public class DisciplineDTO { public int Id { get; set; } public string Name { get; set; } = string.Empty; }
+    public class TeacherDTO { public int Id { get; set; } public string FirstName { get; set; } = string.Empty; public string LastName { get; set; } = string.Empty; }
+    
+    // Новий DTO для списку користувачів
+    public class UserDTO 
+    { 
+        public int Id { get; set; } 
+        public string Username { get; set; } = string.Empty; 
+        public string Password { get; set; } = string.Empty; 
+        public string Role { get; set; } = string.Empty; 
+        public int? GroupId { get; set; } 
+    }
+}

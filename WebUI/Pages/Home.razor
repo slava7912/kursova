@@ -1,0 +1,610 @@
+﻿@page "/"
+@inject HttpClient Http
+@inject IJSRuntime JSRuntime
+@inject NavigationManager NavigationManager
+
+<PageTitle>Електронний розклад</PageTitle>
+
+<div class="page-animate">
+    <div class="d-flex justify-content-between align-items-center mb-4 d-print-none">
+        <h2 class="text-dark">Розклад занять 📚</h2>
+        <button class="btn shadow-sm text-white fw-bold" style="background-color: #0c243c; border-radius: 8px;" @onclick="PrintSchedule">
+            🖨️ Зберегти в PDF / Друк
+        </button>
+    </div>
+
+    <div class="d-none d-print-block text-center mb-4 pb-3" style="border-bottom: 2px solid #0c243c;">
+        <h1 class="fw-bold" style="color: #0c243c;">Київський авіаційний інститут</h1>
+        <h4 class="text-muted">Офіційний розклад занять (Факультет комп'ютерних наук)</h4>
+    </div>
+
+    @if (CanEditSchedule)
+    {
+        <div class="card mb-4 shadow-sm border-0 d-print-none">
+            <div class="card-header text-white border-0" style="background-color: #0c243c; border-top-left-radius: 0.5rem; border-top-right-radius: 0.5rem;">
+                <h5 class="mb-0 fw-bold">⚙️ Панель Редактора / Адміністратора</h5>
+            </div>
+            <div class="card-body bg-light">
+                <div class="row g-3">
+                    <div class="col-md-3">
+                        <label class="form-label fw-bold small text-muted">Дисципліна:</label>
+                        <select class="form-select" @bind="newItem.DisciplineId">
+                            <option value="0" disabled selected>Оберіть дисципліну...</option>
+                            @foreach (var d in allDisciplines) { <option value="@d.Id">@d.Name</option> }
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-bold small text-muted">Викладач:</label>
+                        <select class="form-select" @bind="newItem.TeacherId">
+                            <option value="0" disabled selected>Оберіть викладача...</option>
+                            @foreach (var t in allTeachers) { <option value="@t.Id">@t.LastName @t.FirstName</option> }
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-bold small text-muted">Група:</label>
+                        <select class="form-select" @bind="newItem.GroupId">
+                            <option value="0" disabled selected>Оберіть групу...</option>
+                            @foreach (var g in allGroups) { <option value="@g.Id">@g.Name</option> }
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-bold small text-muted">Аудиторія:</label>
+                        <select class="form-select" @bind="newItem.AuditoriumId">
+                            <option value="0" disabled selected>Оберіть аудиторію...</option>
+                            @foreach (var a in allAuditoriums) { <option value="@a.Id">@a.Name</option> }
+                        </select>
+                    </div>
+                    
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold small text-muted">Тип заняття:</label>
+                        <select class="form-select" @bind="newItem.LessonType">
+                            <option value="Лекція">Лекція</option>
+                            <option value="Практика">Практика</option>
+                            <option value="Лаб.">Лабораторна</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold small text-muted">День тижня:</label>
+                        <select class="form-select" @bind="newItem.DayOfWeek">
+                            <option value="" disabled selected>Оберіть день...</option>
+                            @foreach (var day in daysOfWeek) { <option value="@day">@day</option> }
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold small text-muted">Номер пари (1-6):</label>
+                        <input type="number" class="form-control" @bind="newItem.LessonNumber" min="1" max="6" />
+                    </div>
+                </div>
+                <button class="btn mt-3 w-100 fw-bold text-white shadow-sm d-print-none" 
+                style="background-color: #0c243c; transition: 0.3s;" 
+                @onclick="AddScheduleItemAsync" 
+                disabled="@isSubmitting">
+                @(isSubmitting ? "⏳ Обробка..." : "➕ Додати до розкладу")
+                </button>
+            </div>
+        </div>
+    }
+
+    @if (scheduleItems == null)
+    {
+        <div class="row g-3 mt-2">
+            @for (int i = 0; i < 6; i++)
+            {
+                <div class="col-md-4 col-lg-3">
+                    <div class="card border-0 shadow-sm" style="height: 130px; border-radius: 12px;">
+                        <div class="card-body d-flex flex-column justify-content-between p-3">
+                            <div class="skeleton-box" style="height: 18px; width: 70%; border-radius: 6px;"></div>
+                            <div class="skeleton-box" style="height: 14px; width: 40%; border-radius: 6px;"></div>
+                            <div class="d-flex justify-content-between mt-3">
+                                <div class="skeleton-box" style="height: 20px; width: 30%; border-radius: 6px;"></div>
+                                <div class="skeleton-box" style="height: 20px; width: 25%; border-radius: 6px;"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+    else
+    {
+        @if (!IsStudent)
+        {
+            <div class="row g-3 mb-4 bg-white p-3 rounded shadow-sm border mx-0 align-items-center d-print-none">
+                <div class="col-md-auto fw-bold text-muted">
+                    🔍 Пошук:
+                </div>
+                <div class="col-md">
+                    <select class="form-select form-select-sm border-0 bg-light fw-bold" @onchange="OnGroupFilterChanged">
+                        <option value="0">Всі групи</option>
+                        @foreach (var g in allGroups) { <option value="@g.Id">@g.Name</option> }
+                    </select>
+                </div>
+                <div class="col-md">
+                    <select class="form-select form-select-sm border-0 bg-light fw-bold" @onchange="OnTeacherFilterChanged">
+                        <option value="0">Всі викладачі</option>
+                        @foreach (var t in allTeachers) { <option value="@t.Id">@t.LastName @t.FirstName</option> }
+                    </select>
+                </div>
+                <div class="col-md">
+                    <select class="form-select form-select-sm border-0 bg-light fw-bold" @onchange="OnDisciplineFilterChanged">
+                        <option value="0">Всі дисципліни</option>
+                        @foreach (var d in allDisciplines) { <option value="@d.Id">@d.Name</option> }
+                    </select>
+                </div>
+                <div class="col-md">
+                    <select class="form-select form-select-sm border-0 bg-light fw-bold" @onchange="OnAuditoriumFilterChanged">
+                        <option value="0">Всі аудиторії</option>
+                        @foreach (var a in allAuditoriums) { <option value="@a.Id">@a.Name</option> }
+                    </select>
+                </div>
+                <div class="col-md-auto">
+                    <button class="btn btn-sm btn-outline-secondary w-100" @onclick="ResetFilters">Скинути</button>
+                </div>
+            </div>
+        }
+
+        @if (!showTable)
+        {
+            <div class="d-flex flex-column align-items-center justify-content-center text-center p-5 mt-4" 
+                 style="background: rgba(255, 255, 255, 0.6); backdrop-filter: blur(10px); border-radius: 24px; border: 2px dashed #e9ecef; min-height: 300px;">
+                
+                <div style="font-size: 5rem; margin-bottom: 1rem; filter: drop-shadow(0px 10px 10px rgba(0,0,0,0.1));">
+                    ☕
+                </div>
+                
+                <h3 class="fw-bold mb-3" style="color: #0c243c;">Розклад порожній</h3>
+                
+                <p class="text-muted" style="max-width: 450px; font-size: 1.1rem;">
+                    Сьогодні пар немає, або ви ще не обрали потрібну групу у фільтрах вище. Можна трохи відпочити, випити кави та набратися сил!
+                </p>
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive shadow-sm rounded border bg-white">
+                <table class="table table-bordered mb-0" style="table-layout: fixed; min-width: 1000px;">
+                    <thead class="bg-light text-center align-middle" style="height: 50px;">
+                        <tr>
+                            <th style="width: 70px;" class="text-muted small border-end">Час</th>
+                            @foreach (var day in daysOfWeek)
+                            {
+                                bool isToday = day == GetCurrentUkrainianDay();
+                                <th class="text-uppercase fw-bold @(isToday ? "text-primary border-bottom border-primary border-3 bg-white" : "text-dark")" 
+                                    style="font-size: 0.8rem; letter-spacing: 0.5px; transition: 0.3s;">
+                                    @day
+                                    @if(isToday) { <span class="d-block text-muted text-lowercase mt-1" style="font-size: 0.6rem; letter-spacing: 0;">сьогодні</span> }
+                                </th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody class="bg-light">
+                        @foreach (var lesson in lessons)
+                        {
+                            <tr>
+                                <td class="text-center align-middle bg-white border-end" style="width: 70px;">
+                                    <div class="fw-bold text-dark" style="font-size: 0.9rem;">@lesson.Number</div>
+                                    <div class="text-muted mt-1" style="font-size: 0.7rem;">@lesson.StartTime</div>
+                                    <div class="text-muted" style="font-size: 0.6rem;">▼</div>
+                                    <div class="text-muted" style="font-size: 0.7rem;">@lesson.EndTime</div>
+                                </td>
+
+                                @foreach (var day in daysOfWeek)
+                                {
+                                    bool isTodayCol = day == GetCurrentUkrainianDay();
+                                    bool isCurrentTime = IsCurrentLesson(day, lesson.StartTime, lesson.EndTime);
+
+                                    <td class="p-2 align-top @(isTodayCol ? "bg-white" : "bg-light")" style="min-height: 120px; transition: 0.3s;">
+                                        @{
+                                            var itemsForCell = filteredScheduleItems?
+                                                .Where(x => x.DayOfWeek.Equals(day, StringComparison.OrdinalIgnoreCase) && x.LessonNumber == lesson.Number)
+                                                .ToList() ?? new List<ScheduleItemDTO>();
+
+                                            foreach (var item in itemsForCell)
+                                            {
+                                                <div class="card mb-2 shadow-sm h-100 position-relative schedule-card" 
+                                                     style="border-color: @(isCurrentTime ? "#0d6efd" : "#dadddf"); 
+                                                            border-width: @(isCurrentTime ? "2px" : "1px"); 
+                                                            border-radius: 8px;">
+                                                    
+                                                    @if(isCurrentTime)
+                                                    {
+                                                        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-primary" style="font-size: 0.6rem; z-index: 10;">
+                                                            Зараз
+                                                        </span>
+                                                    }
+
+                                                    <div class="card-body p-2 d-flex flex-column justify-content-between">
+                                                        <div>
+                                                            <div class="fw-bold text-dark mb-1 d-flex justify-content-between align-items-start" style="font-size: 0.85rem; line-height: 1.2;">
+                                                                <span>@item.DisciplineName</span>
+                                                                <span class="badge bg-white text-dark border border-dark ms-1" style="font-size: 0.65rem; border-radius: 4px;">@item.LessonType</span>
+                                                            </div>
+                                                            <div class="text-muted mb-2" style="font-size: 0.75rem;">
+                                                                👨‍🏫 @item.TeacherName
+                                                            </div>
+                                                        </div>
+                                                        <div>
+                                                            <span class="badge text-dark" style="background-color: #e9ecef; font-size: 0.65rem;">@item.GroupName</span>
+                                                            <span class="badge border text-secondary bg-white" style="font-size: 0.65rem;">🚪 @item.AuditoriumName</span>
+                                                        </div>
+
+                                                        @if (CanEditSchedule)
+                                                        {
+                                                            <button class="btn btn-outline-danger btn-sm w-100 mt-2 py-0 d-print-none" style="font-size: 0.65rem;" @onclick="() => DeleteScheduleItemAsync(item.Id)">
+                                                                🗑 Видалити
+                                                            </button>
+                                                        }
+                                                    </div>
+                                                </div>
+                                            }
+                                        }
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    private List<ScheduleItemDTO>? scheduleItems;
+    private List<ScheduleItemDTO>? filteredScheduleItems;
+    private ScheduleItemDTO newItem = new ScheduleItemDTO();
+    private string message = "";
+
+    private List<GroupDTO> allGroups = new List<GroupDTO>();
+    private List<TeacherDTO> allTeachers = new List<TeacherDTO>();
+    private List<DisciplineDTO> allDisciplines = new List<DisciplineDTO>();
+    private List<AuditoriumDTO> allAuditoriums = new List<AuditoriumDTO>();
+
+    private int selectedGroupId = 0;
+    private int selectedTeacherId = 0;
+    private int selectedDisciplineId = 0;
+    private int selectedAuditoriumId = 0;
+
+    private string userRole = "";
+    private int userGroupId = 0; 
+
+    private bool IsAuthenticated => !string.IsNullOrEmpty(userRole);
+    private bool CanEditSchedule => userRole == "Admin" || userRole == "Editor";
+    
+    private bool IsStudent => userRole == "User" || userRole == "Student";
+    
+    private bool showTable => IsStudent || (selectedGroupId != 0 || selectedTeacherId != 0 || selectedDisciplineId != 0 || selectedAuditoriumId != 0);
+
+    private bool isSubmitting = false;
+
+    private string[] daysOfWeek = { "Понеділок", "Вівторок", "Середа", "Четвер", "П'ятниця" };
+
+    private record LessonTime(int Number, string StartTime, string EndTime);
+
+    private async Task PrintSchedule()
+    {
+        try
+        {
+            await JSRuntime.InvokeAsync<object>("setTimeout", "window.print()", 100);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Помилка друку: {ex.Message}");
+        }
+    }
+
+    private List<LessonTime> lessons = new List<LessonTime>()
+    {
+        new LessonTime(1, "08:00", "09:35"),
+        new LessonTime(2, "09:50", "11:25"),
+        new LessonTime(3, "11:40", "13:15"),
+        new LessonTime(4, "13:30", "15:05"),
+        new LessonTime(5, "15:20", "16:55"),
+        new LessonTime(6, "17:10", "18:45")
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        var savedToken = await JSRuntime.InvokeAsync<string>("localStorage.getItem", "authToken");
+        
+        if (!string.IsNullOrEmpty(savedToken))
+        {
+            Http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", savedToken);
+        }
+
+        var token = Http.DefaultRequestHeaders.Authorization?.Parameter;
+        if (string.IsNullOrEmpty(token))
+        {
+            NavigationManager.NavigateTo("/login");
+            return;
+        }
+
+        ReadRoleFromToken();
+        await LoadFiltersDataAsync();
+        await LoadScheduleAsync();
+    }
+
+    private string GetCurrentUkrainianDay()
+    {
+        var day = DateTime.Now.DayOfWeek;
+        return day switch
+        {
+            DayOfWeek.Monday => "Понеділок",
+            DayOfWeek.Tuesday => "Вівторок",
+            DayOfWeek.Wednesday => "Середа",
+            DayOfWeek.Thursday => "Четвер",
+            DayOfWeek.Friday => "П'ятниця",
+            _ => ""
+        };
+    }
+
+    private bool IsCurrentLesson(string day, string startTimeStr, string endTimeStr)
+    {
+        if (day != GetCurrentUkrainianDay()) return false;
+
+        if (TimeSpan.TryParse(startTimeStr, out var startTime) &&
+            TimeSpan.TryParse(endTimeStr, out var endTime))
+        {
+            var now = DateTime.Now.TimeOfDay;
+            return now >= startTime && now <= endTime;
+        }
+        return false;
+    }
+
+    private void ReadRoleFromToken()
+    {
+        var token = Http.DefaultRequestHeaders.Authorization?.Parameter;
+        if (string.IsNullOrEmpty(token)) return;
+        try
+        {
+            var payload = token.Split('.')[1];
+            var jsonBytes = ParseBase64WithoutPadding(payload);
+            var keyValues = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, object>>(jsonBytes);
+            
+            var roleClaim = keyValues?.FirstOrDefault(kvp => kvp.Key.EndsWith("role", StringComparison.OrdinalIgnoreCase));
+            if (roleClaim.HasValue && roleClaim.Value.Key != null)
+            {
+                userRole = roleClaim.Value.Value?.ToString() ?? "";
+            }
+
+            var groupClaim = keyValues?.FirstOrDefault(kvp => kvp.Key.Equals("GroupId", StringComparison.OrdinalIgnoreCase));
+            if (groupClaim.HasValue && groupClaim.Value.Key != null)
+            {
+                int.TryParse(groupClaim.Value.Value?.ToString(), out userGroupId);
+            }
+        }
+        catch { userRole = ""; }
+    }
+
+    private byte[] ParseBase64WithoutPadding(string base64)
+    {
+        switch (base64.Length % 4)
+        {
+            case 2: base64 += "=="; break;
+            case 3: base64 += "="; break;
+        }
+        return Convert.FromBase64String(base64);
+    }
+
+    private async Task LoadFiltersDataAsync()
+    {
+        try { allGroups = await Http.GetFromJsonAsync<List<GroupDTO>>("api/Groups") ?? new List<GroupDTO>(); } catch {}
+        try { allTeachers = await Http.GetFromJsonAsync<List<TeacherDTO>>("api/Teachers") ?? new List<TeacherDTO>(); } catch {}
+        try { allDisciplines = await Http.GetFromJsonAsync<List<DisciplineDTO>>("api/Disciplines") ?? new List<DisciplineDTO>(); } catch {}
+        try { allAuditoriums = await Http.GetFromJsonAsync<List<AuditoriumDTO>>("api/Auditoriums") ?? new List<AuditoriumDTO>(); } catch {}
+    }
+
+    private async Task LoadScheduleAsync()
+    {
+        try
+        {
+            scheduleItems = await Http.GetFromJsonAsync<List<ScheduleItemDTO>>("api/ScheduleItems");
+            ApplyFilter();
+        }
+        catch (Exception ex) { message = "Помилка завантаження: " + ex.Message; }
+    }
+
+    private void ApplyFilter()
+    {
+        if (scheduleItems == null) return;
+
+        var query = scheduleItems.AsEnumerable();
+
+        if (IsStudent)
+        {
+            if (userGroupId != 0)
+            {
+                query = query.Where(s => s.GroupId == userGroupId);
+            }
+        }
+        else
+        {
+            if (selectedGroupId != 0) query = query.Where(s => s.GroupId == selectedGroupId);
+            if (selectedTeacherId != 0) query = query.Where(s => s.TeacherId == selectedTeacherId);
+            if (selectedDisciplineId != 0) query = query.Where(s => s.DisciplineId == selectedDisciplineId);
+            if (selectedAuditoriumId != 0) query = query.Where(s => s.AuditoriumId == selectedAuditoriumId);
+        }
+
+        filteredScheduleItems = query.ToList();
+    }
+
+    private void OnGroupFilterChanged(ChangeEventArgs e) { if (int.TryParse(e.Value?.ToString(), out int id)) { selectedGroupId = id; ApplyFilter(); } }
+    private void OnTeacherFilterChanged(ChangeEventArgs e) { if (int.TryParse(e.Value?.ToString(), out int id)) { selectedTeacherId = id; ApplyFilter(); } }
+    private void OnDisciplineFilterChanged(ChangeEventArgs e) { if (int.TryParse(e.Value?.ToString(), out int id)) { selectedDisciplineId = id; ApplyFilter(); } }
+    private void OnAuditoriumFilterChanged(ChangeEventArgs e) { if (int.TryParse(e.Value?.ToString(), out int id)) { selectedAuditoriumId = id; ApplyFilter(); } }
+
+    private void ResetFilters()
+    {
+        selectedGroupId = 0;
+        selectedTeacherId = 0;
+        selectedDisciplineId = 0;
+        selectedAuditoriumId = 0;
+        ApplyFilter();
+    }
+
+    private async Task AddScheduleItemAsync()
+    {
+        // Захист від подвійного кліку (спам-атака)
+        if (isSubmitting) return; 
+        isSubmitting = true;
+        StateHasChanged();
+
+        try
+        {
+            // 1. СУВОРА ВАЛІДАЦІЯ ФОРМИ
+            if (newItem.DisciplineId == 0 || newItem.TeacherId == 0 || 
+                newItem.GroupId == 0 || newItem.AuditoriumId == 0 || 
+                string.IsNullOrEmpty(newItem.DayOfWeek) || 
+                newItem.LessonNumber < 1 || newItem.LessonNumber > 6)
+            {
+                _ = JSRuntime.InvokeVoidAsync("Swal.fire", new
+                {
+                    icon = "warning",
+                    title = "Неповні дані",
+                    text = "Будь ласка, оберіть усі значення зі списків, а номер пари має бути від 1 до 6.",
+                    confirmButtonColor = "#0c243c"
+                });
+                return;
+            }
+
+            // 2. ЗАХИСТ ВІД НАКЛАДОК (Конфлікти)
+            if (scheduleItems != null)
+            {
+                var conflict = scheduleItems.FirstOrDefault(s => 
+                    s.DayOfWeek == newItem.DayOfWeek && 
+                    s.LessonNumber == newItem.LessonNumber &&
+                    (s.GroupId == newItem.GroupId || s.TeacherId == newItem.TeacherId || s.AuditoriumId == newItem.AuditoriumId));
+
+                if (conflict != null)
+                {
+                    string conflictReason = "";
+                    if (conflict.GroupId == newItem.GroupId) 
+                        conflictReason = $"Група {conflict.GroupName} вже має пару '{conflict.DisciplineName}'.";
+                    else if (conflict.TeacherId == newItem.TeacherId) 
+                        conflictReason = $"Викладач {conflict.TeacherName} вже веде іншу пару.";
+                    else if (conflict.AuditoriumId == newItem.AuditoriumId) 
+                        conflictReason = $"Аудиторія {conflict.AuditoriumName} вже зайнята.";
+
+                    _ = JSRuntime.InvokeVoidAsync("Swal.fire", new
+                    {
+                        icon = "error",
+                        title = "Конфлікт у розкладі!",
+                        text = $"{conflictReason} Збіг: {newItem.DayOfWeek}, пара {newItem.LessonNumber}.",
+                        confirmButtonColor = "#dc3545"
+                    });
+                    return;
+                }
+            }
+
+            // 3. ВІДПРАВКА НА СЕРВЕР
+            var response = await Http.PostAsJsonAsync("api/ScheduleItems", newItem);
+            
+            if (response.IsSuccessStatusCode)
+            {
+                newItem = new ScheduleItemDTO(); 
+
+                _ = JSRuntime.InvokeVoidAsync("Swal.fire", new
+                {
+                    toast = true,
+                    position = "top-end",
+                    icon = "success",
+                    title = "Пару успішно додано!",
+                    showConfirmButton = false,
+                    timer = 3000
+                });
+
+                await LoadScheduleAsync();       
+            }
+            else 
+            {
+                // 4. ОБРОБКА ВІДМОВИ ВІД СЕРВЕРА
+                var errorMessage = await response.Content.ReadAsStringAsync();
+                _ = JSRuntime.InvokeVoidAsync("Swal.fire", new
+                {
+                    icon = "error",
+                    title = "Помилка бекенду!",
+                    text = $"Сервер відмовив (Статус: {response.StatusCode}). Деталі: {errorMessage}",
+                    confirmButtonColor = "#dc3545"
+                });
+            }
+        }
+        catch (Exception ex)
+        {
+            _ = JSRuntime.InvokeVoidAsync("Swal.fire", new
+            {
+                toast = true,
+                position = "top-end",
+                icon = "error",
+                title = "Помилка з'єднання!",
+                text = "Не вдалося зв'язатися з сервером.",
+                showConfirmButton = false,
+                timer = 4000
+            });
+        }
+        finally
+        {
+            // Гарантовано розблоковуємо кнопку незалежно від результату
+            isSubmitting = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task DeleteScheduleItemAsync(int id)
+    {
+        var result = await JSRuntime.InvokeAsync<System.Text.Json.JsonElement>("Swal.fire", new
+        {
+            title = "Ви впевнені?",
+            text = "Цю пару буде назавжди видалено з розкладу!",
+            icon = "warning",
+            showCancelButton = true,
+            confirmButtonColor = "#dc3545",
+            cancelButtonColor = "#6c757d",
+            confirmButtonText = "Так, видалити",
+            cancelButtonText = "Скасування"
+        });
+
+        if (result.TryGetProperty("isConfirmed", out var isConfirmed) && isConfirmed.GetBoolean())
+        {
+            try
+            {
+                var response = await Http.DeleteAsync($"api/ScheduleItems/{id}");
+                if (response.IsSuccessStatusCode)
+                {
+                    await LoadScheduleAsync();
+
+                    _ = JSRuntime.InvokeVoidAsync("Swal.fire", new
+                    {
+                        toast = true,
+                        position = "top-end",
+                        icon = "success",
+                        title = "Пару видалено!",
+                        showConfirmButton = false,
+                        timer = 3000
+                    });
+                }
+            }
+            catch { }
+        }
+    }
+
+    public class ScheduleItemDTO
+    {
+        public int Id { get; set; }
+        public int DisciplineId { get; set; }
+        public string? DisciplineName { get; set; }
+        public int TeacherId { get; set; }
+        public string? TeacherName { get; set; }
+        public int GroupId { get; set; }
+        public string? GroupName { get; set; }
+        public int AuditoriumId { get; set; }
+        public string? AuditoriumName { get; set; }
+        public string DayOfWeek { get; set; } = string.Empty;
+        public int LessonNumber { get; set; }
+        public string LessonType { get; set; } = "Лекція";
+    }
+
+    public class GroupDTO { public int Id { get; set; } public string Name { get; set; } = string.Empty; }
+    public class TeacherDTO { public int Id { get; set; } public string FirstName { get; set; } = string.Empty; public string LastName { get; set; } = string.Empty; }
+    public class DisciplineDTO { public int Id { get; set; } public string Name { get; set; } = string.Empty; }
+    public class AuditoriumDTO { public int Id { get; set; } public string Name { get; set; } = string.Empty; }
+}

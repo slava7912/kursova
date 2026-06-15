@@ -1,0 +1,98 @@
+### Отримати всі аудиторії
+GET http://localhost:5133/api/auditoriums
+
+### Додати нову аудиторію
+POST http://localhost:5133/api/auditoriums
+Content-Type: application/json
+
+{
+  "name": "Аудиторія 101",
+  "capacity": 30
+}
+
+### Отримати всі групи
+GET http://localhost:5133/api/groups
+
+### Додати нову групу
+POST http://localhost:5133/api/groups
+Content-Type: application/json
+
+{
+  "name": "ПІ-3",
+  "courseYear": 1
+}
+
+### Додати нового викладача
+POST http://localhost:5133/api/teachers
+Content-Type: application/json
+
+{
+  "firstName": "Олександр",
+  "lastName": "Петренко"
+}
+
+### Додати нового викладача
+POST http://localhost:5133/api/teachers
+Content-Type: application/json
+
+{
+  "firstName": "Василь",
+  "lastName": "Малюк"
+}
+
+### Отримати весь розклад
+GET http://localhost:5133/api/scheduleitems
+
+### Додати нову пару в розклад
+POST http://localhost:5133/api/scheduleitems
+Content-Type: application/json
+
+{
+  "disciplineId": 1,
+  "teacherId": 1,
+  "groupId": 1,
+  "auditoriumId": 1,
+  "dayOfWeek": "Понеділок",
+  "lessonNumber": 1
+}
+
+### 1. Створюємо Аудиторію (вона отримає ID 1)
+POST http://localhost:5133/api/auditoriums
+Content-Type: application/json
+
+{
+  "name": "Аудиторія 101",
+  "capacity": 30
+}
+
+### 2. Створюємо Групу (вона отримає ID 1)
+POST http://localhost:5133/api/groups
+Content-Type: application/json
+
+{
+  "name": "ПІ-4",
+  "courseYear": 4
+}
+
+### 3. Створюємо Дисципліну (вона отримає ID 1)
+POST http://localhost:5133/api/disciplines
+Content-Type: application/json
+
+{
+  "name": "Програмування"
+}
+
+### 4. Викладача ми вже створювали раніше, тому його ID 1 вже існує.
+
+### 5. Додаємо пару в розклад (тепер усі ID 1 існують!)
+POST http://localhost:5133/api/scheduleitems
+Content-Type: application/json
+
+{
+  "disciplineId": 1,
+  "teacherId": 1,
+  "groupId": 1,
+  "auditoriumId": 1,
+  "dayOfWeek": "Понеділок",
+  "lessonNumber": 1
+}

@@ -1,0 +1,105 @@
+﻿@inject IJSRuntime JSRuntime
+@inject HttpClient Http
+@inject NavigationManager NavigationManager
+@implements IDisposable
+
+<div class="top-row ps-3 navbar navbar-dark">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="">Електронний розклад</a>
+        <button title="Navigation menu" class="navbar-toggler" @onclick="ToggleNavMenu">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+    </div>
+</div>
+
+<div class="@NavMenuCssClass nav-scrollable" @onclick="ToggleNavMenu">
+    <nav class="flex-column">
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
+                <span class="oi oi-home" aria-hidden="true"></span> Головна
+            </NavLink>
+        </div>
+
+        @if (CanEditSchedule)
+        {
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="admin">
+                    <span class="oi oi-cog" aria-hidden="true"></span> Адмін-панель
+                </NavLink>
+            </div>
+        }
+
+        @if (IsAuthenticated)
+        {
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="statistics">
+                    <span class="oi oi-bar-chart" aria-hidden="true"></span> Статистика
+                </NavLink>
+            </div>
+
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="profile">
+                    <span class="oi oi-person" aria-hidden="true"></span> Мій профіль
+                </NavLink>
+            </div>
+        }
+
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="login">
+                <span class="oi oi-account-login" aria-hidden="true"></span> Вхід / Вихід
+            </NavLink>
+        </div>
+    </nav>
+</div>
+
+@code {
+    private bool collapseNavMenu = true;
+    private string? NavMenuCssClass => collapseNavMenu ? "collapse" : null;
+
+    private string CurrentRole => GetRoleFromToken();
+    private bool IsAuthenticated => !string.IsNullOrEmpty(CurrentRole);
+    private bool CanEditSchedule => CurrentRole == "Admin" || CurrentRole == "Editor";
+
+    // Міняємо синхронний OnInitialized на асинхронний, щоб зчитати дані з браузера
+    protected override async Task OnInitializedAsync()
+    {
+        NavigationManager.LocationChanged += OnLocationChanged;
+
+        // Даємо Головній сторінці 50 мілісекунд, щоб вона сама дістала токен із пам'яті.
+        // Це повністю прибирає конфлікт і зависання!
+        await Task.Delay(50);
+        StateHasChanged();
+    }
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        StateHasChanged();
+    }
+
+    public void Dispose()
+    {
+        NavigationManager.LocationChanged -= OnLocationChanged;
+    }
+
+    private void ToggleNavMenu()
+    {
+        collapseNavMenu = !collapseNavMenu;
+    }
+
+    private string GetRoleFromToken()
+    {
+        var token = Http.DefaultRequestHeaders.Authorization?.Parameter;
+        if (string.IsNullOrEmpty(token)) return "";
+        try
+        {
+            var payload = token.Split('.')[1];
+            var base64 = payload.PadRight(payload.Length + (4 - payload.Length % 4) % 4, '=');
+            var jsonBytes = Convert.FromBase64String(base64);
+            var keyValues = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, object>>(jsonBytes);
+            
+            var roleClaim = keyValues?.FirstOrDefault(kvp => kvp.Key.EndsWith("role", StringComparison.OrdinalIgnoreCase));
+            return roleClaim?.Value?.ToString() ?? "";
+        }
+        catch { return ""; }
+    }
+}
